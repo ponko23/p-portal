@@ -48,6 +48,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   const isAppPage = request.mode === "navigate";
+  const isReadmeFile = /\/README\.md$/i.test(url.pathname);
   const isStaticAsset = /\.(?:css|js|png|webmanifest|svg|ico|jpe?g|woff2)$/.test(url.pathname);
   const isInAppScope = url.pathname.startsWith(appScope.pathname);
   const isSharedAsset = url.pathname.startsWith(commonScope.pathname);
@@ -56,6 +57,7 @@ self.addEventListener("fetch", (event) => {
     request.method !== "GET"
     || url.origin !== appScope.origin
     || (!isInAppScope && !isSharedAsset)
+    || isReadmeFile
     || (!isAppPage && !isStaticAsset)
   ) {
     return;
