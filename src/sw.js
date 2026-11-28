@@ -18,6 +18,8 @@ const PRECACHE_URLS_BY_APP = {
     "./icons/icon-512.png",
     "../common/register-service-worker.js",
     "../common/opfs-storage.js",
+    "../common/base.css",
+    "../common/ui-utils.js",
   ],
 };
 const precacheUrls = PRECACHE_URLS_BY_APP[appName];

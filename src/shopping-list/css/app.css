@@ -1,38 +1,4 @@
-:root {
-  color-scheme: light;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202a25;
-  background: #f6f7f4;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  --surface: #fff;
-  --border: #dce2dc;
-  --muted: #64716a;
-  --accent: #28664d;
-  --accent-dark: #1d503b;
-  --danger: #a53d36;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-}
-
-a {
-  color: var(--accent);
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+@import url("../../common/base.css");
 
 .site-header {
   display: flex;

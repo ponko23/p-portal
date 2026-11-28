@@ -5,6 +5,7 @@
 ## ディレクトリ構成
 
 - `src/index.html`: アプリへのリンクをまとめたポータル
+- `src/portal.css`: ポータル専用のスタイル
 - `src/<アプリ名>/`: アプリごとのページ、CSS、JavaScript、アイコンなど
 - `src/common/`: 全アプリで共有するES module、CSS、アイコン、OPFS操作など
 - `src/sw.js`: 各アプリのスコープで登録する共通Service Worker
