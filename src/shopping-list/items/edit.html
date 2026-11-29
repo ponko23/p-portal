@@ -30,10 +30,13 @@
         <span>商品名 <span class="required">必須</span></span>
         <input id="title" name="title" type="text" maxlength="240" placeholder="商品名（仮でも可）" required>
       </label>
-      <label class="field">
+      <div class="field">
         <span>商品ページのURL <span class="muted">(任意)</span></span>
-        <input id="url" name="url" type="url" placeholder="https://example.com/product" autocomplete="url">
-      </label>
+        <div class="field-control-row">
+          <input id="url" name="url" type="url" placeholder="https://example.com/product" autocomplete="url">
+          <link-button id="url-link-button" label="開く"></link-button>
+        </div>
+      </div>
       <label class="field">
         <span>カテゴリ</span>
         <select id="category" name="category">
