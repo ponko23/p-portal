@@ -11,6 +11,7 @@ import {
   updateItem,
   updatePurchase,
 } from "./opfs-store.js";
+import "../../common/components/link-button.js";
 import {
   formatQuantity,
   getElement,
