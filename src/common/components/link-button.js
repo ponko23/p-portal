@@ -53,6 +53,10 @@ class LinkButtonElement extends HTMLElement {
         vertical-align: middle;
       }
 
+      :host([hidden]) {
+        display: none;
+      }
+
       a {
         display: inline-flex;
         align-items: center;
