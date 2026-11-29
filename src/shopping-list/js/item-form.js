@@ -343,7 +343,7 @@ function renderConsumptionHistory(item) {
 }
 
 /**
- * 実在庫の調整記録を新しい順に表示します。
+ * 在庫の増減記録を新しい順に表示します。
  *
  * @param {ShoppingItem} item
  * @returns {void}
@@ -362,7 +362,12 @@ function renderStockAdjustmentHistory(item) {
   for (const record of records) {
     const entry = document.createElement("p");
     entry.className = "history-entry";
-    entry.textContent = `${record.date}: ${formatQuantity(record.quantity)} ${item.stockUnit}`;
+    const sign = record.quantity > 0 ? "+" : "";
+    const description = record.migrationBaseline ? "旧形式からの移行差分 " : "";
+    const legacyCount = record.legacyCount === undefined
+      ? ""
+      : `（旧形式の実在庫数: ${formatQuantity(record.legacyCount)} ${item.stockUnit}）`;
+    entry.textContent = `${record.date}: ${description}${sign}${formatQuantity(record.quantity)} ${item.stockUnit}${legacyCount}`;
     stockAdjustmentHistory.append(entry);
   }
 }
@@ -375,7 +380,7 @@ function renderStockAdjustmentHistory(item) {
  */
 function renderHistory(item) {
   currentStock.textContent = item.currentStock === null
-    ? `現在庫: 未設定。実在庫を数えて「実在庫を調整」から登録してください。 ${getUsageEstimate(item)}`
+    ? `現在庫: 未設定。購入・消費または在庫調整を記録すると表示されます。 ${getUsageEstimate(item)}`
     : `現在庫: ${formatQuantity(item.currentStock)} ${item.stockUnit}。${getUsageEstimate(item)}`;
   renderPurchaseHistory(item);
   renderConsumptionHistory(item);

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7f4">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="買い物リスト">
   <link rel="manifest" href="../manifest.webmanifest">
@@ -106,7 +107,7 @@
         <p id="current-stock" class="stock-summary"></p>
         <form id="stock-adjust-form" class="event-form">
           <h3>実在庫を調整</h3>
-          <p class="form-note">数えた在庫数を現在庫として設定します。平均消費量の計算には使いません。</p>
+          <p class="form-note">数えた実在庫数を入力します。現在庫との差を記録し、平均消費量の計算には使いません。</p>
           <label class="field">
             <span>調整日</span>
             <input id="stock-adjust-date" type="date" required>

@@ -5,7 +5,14 @@ import {
 } from "../../common/opfs-storage.js";
 
 const FILE_NAME = "shopping-list.json";
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
+
+/**
+ * @typedef {object} StockMigrationEvent
+ * @property {"purchase" | "consumption" | "adjustment"} type
+ * @property {PurchaseRecord | ConsumptionRecord | StockAdjustmentRecord} record
+ * @property {number} index
+ */
 
 /**
  * 配列以外のオブジェクトか確認します。
@@ -70,16 +77,6 @@ function isValidDate(value) {
  */
 function isPositiveQuantity(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
-
-/**
- * 0以上の在庫数か確認します。
- *
- * @param {unknown} value
- * @returns {value is number}
- */
-function isStockCount(value) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 /**
@@ -157,13 +154,129 @@ function validateStockAdjustmentRecord(value, itemNumber, eventIds) {
     || !value.id
     || eventIds.has(value.id)
     || !isValidDate(value.date)
-    || !isStockCount(value.quantity)
+    || typeof value.quantity !== "number"
+    || !Number.isFinite(value.quantity)
+    || (value.migrationBaseline !== undefined && value.migrationBaseline !== true)
+    || (value.migrationBaseline === true && value.legacyCount === undefined)
+    || (value.legacyCount !== undefined && (
+      typeof value.legacyCount !== "number"
+      || !Number.isFinite(value.legacyCount)
+      || value.legacyCount < 0
+    ))
   ) {
     throw new Error(`${itemNumber}件目の在庫調整履歴が正しくありません。`);
   }
 
   eventIds.add(value.id);
-  return { id: value.id, date: value.date, quantity: value.quantity };
+  return {
+    id: value.id,
+    date: value.date,
+    quantity: value.quantity,
+    ...(value.migrationBaseline === true ? { migrationBaseline: true } : {}),
+    ...(typeof value.legacyCount === "number" ? { legacyCount: value.legacyCount } : {}),
+  };
+}
+
+/**
+ * 履歴から現在庫を計算します。
+ *
+ * @param {PurchaseRecord[]} purchases
+ * @param {ConsumptionRecord[]} consumptions
+ * @param {StockAdjustmentRecord[]} stockAdjustments
+ * @returns {number | null}
+ */
+function calculateCurrentStock(purchases, consumptions, stockAdjustments) {
+  if (purchases.length + consumptions.length + stockAdjustments.length === 0) {
+    return null;
+  }
+
+  const purchased = purchases.reduce((total, record) => total + record.quantity, 0);
+  const consumed = consumptions.reduce((total, record) => total + record.quantity, 0);
+  const adjusted = stockAdjustments.reduce((total, record) => total + record.quantity, 0);
+  return purchased - consumed + adjusted;
+}
+
+/**
+ * 旧形式の実在庫スナップショットを増減量に変換します。
+ *
+ * @param {PurchaseRecord[]} purchases
+ * @param {ConsumptionRecord[]} consumptions
+ * @param {StockAdjustmentRecord[]} stockAdjustments
+ * @param {number | null} storedCurrentStock
+ * @param {string} updatedAt
+ * @param {Set<string>} eventIds
+ * @returns {StockAdjustmentRecord[]}
+ */
+function migrateStockAdjustments(
+  purchases,
+  consumptions,
+  stockAdjustments,
+  storedCurrentStock,
+  updatedAt,
+  eventIds,
+) {
+  const migrated = stockAdjustments.map((record) => ({ ...record }));
+  /** @type {StockMigrationEvent[]} */
+  const events = [];
+  for (const [index, record] of purchases.entries()) {
+    events.push({ type: "purchase", record, index });
+  }
+  for (const [index, record] of consumptions.entries()) {
+    events.push({ type: "consumption", record, index });
+  }
+  for (const [index, record] of stockAdjustments.entries()) {
+    events.push({ type: "adjustment", record, index });
+  }
+  const eventOrder = { purchase: 0, consumption: 1, adjustment: 2 };
+  events.sort((left, right) => (
+    left.record.date.localeCompare(right.record.date)
+    || eventOrder[left.type] - eventOrder[right.type]
+    || left.index - right.index
+  ));
+
+  let stock = 0;
+  let latestAdjustmentIndex = -1;
+  for (const event of events) {
+    if (event.type === "purchase") {
+      stock += event.record.quantity;
+    } else if (event.type === "consumption") {
+      stock -= event.record.quantity;
+    } else {
+      const quantity = event.record.quantity - stock;
+      migrated[event.index] = {
+        ...event.record,
+        quantity,
+        legacyCount: event.record.quantity,
+      };
+      stock = event.record.quantity;
+      latestAdjustmentIndex = event.index;
+    }
+  }
+
+  if (storedCurrentStock !== null) {
+    const correction = storedCurrentStock - stock;
+    if (latestAdjustmentIndex >= 0) {
+      const latestAdjustment = migrated[latestAdjustmentIndex];
+      if (latestAdjustment) {
+        latestAdjustment.quantity += correction;
+      }
+    } else {
+      let id = crypto.randomUUID();
+      while (eventIds.has(id)) {
+        id = crypto.randomUUID();
+      }
+      eventIds.add(id);
+      migrated.push({
+        id,
+        date: updatedAt.slice(0, 10),
+        quantity: correction,
+        migrationBaseline: true,
+        legacyCount: storedCurrentStock,
+      });
+    }
+  }
+
+  return migrated;
 }
 
 /**
@@ -175,7 +288,10 @@ function validateStockAdjustmentRecord(value, itemNumber, eventIds) {
 function validateDatabase(database) {
   if (
     !isRecord(database)
-    || (database.version !== 1 && database.version !== 2 && database.version !== DATA_VERSION)
+    || (database.version !== 1
+      && database.version !== 2
+      && database.version !== 3
+      && database.version !== DATA_VERSION)
     || !Array.isArray(database.items)
   ) {
     throw new Error("バックアップの形式またはバージョンに対応していません。");
@@ -249,7 +365,7 @@ function validateDatabase(database) {
       || (sourceVersion < DATA_VERSION && item.consumptionQuantity === undefined)
       ? 1
       : item.consumptionQuantity;
-    const currentStock = sourceVersion === 1
+    const storedCurrentStock = sourceVersion === 1
       || (sourceVersion < DATA_VERSION && item.currentStock === undefined)
       ? null
       : item.currentStock;
@@ -258,9 +374,9 @@ function validateDatabase(database) {
       || !stockUnit.trim()
       || stockUnit.length > 20
       || !isPositiveQuantity(consumptionQuantity)
-      || (currentStock !== null && (
-        typeof currentStock !== "number"
-        || !Number.isFinite(currentStock)
+      || (storedCurrentStock !== null && (
+        typeof storedCurrentStock !== "number"
+        || !Number.isFinite(storedCurrentStock)
       ))
     ) {
       throw new Error(`${itemNumber}件目の在庫単位または消費量が正しくありません。`);
@@ -287,6 +403,26 @@ function validateDatabase(database) {
       throw new Error(`${itemNumber}件目の履歴データが正しくありません。`);
     }
 
+    const purchases = rawPurchases.map(
+      (record) => validatePurchaseRecord(record, itemNumber, eventIds),
+    );
+    const consumptions = rawConsumptions.map(
+      (record) => validateConsumptionRecord(record, itemNumber, eventIds),
+    );
+    const validatedStockAdjustments = rawStockAdjustments.map(
+      (record) => validateStockAdjustmentRecord(record, itemNumber, eventIds),
+    );
+    const stockAdjustments = sourceVersion < DATA_VERSION
+      ? migrateStockAdjustments(
+        purchases,
+        consumptions,
+        validatedStockAdjustments,
+        storedCurrentStock,
+        item.updatedAt,
+        eventIds,
+      )
+      : validatedStockAdjustments;
+
     items.push({
       ...item,
       id: item.id,
@@ -299,12 +435,10 @@ function validateDatabase(database) {
       memo: item.memo,
       stockUnit,
       consumptionQuantity,
-      currentStock,
-      purchases: rawPurchases.map((record) => validatePurchaseRecord(record, itemNumber, eventIds)),
-      consumptions: rawConsumptions.map((record) => validateConsumptionRecord(record, itemNumber, eventIds)),
-      stockAdjustments: rawStockAdjustments.map(
-        (record) => validateStockAdjustmentRecord(record, itemNumber, eventIds),
-      ),
+      currentStock: calculateCurrentStock(purchases, consumptions, stockAdjustments),
+      purchases,
+      consumptions,
+      stockAdjustments,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
     });
@@ -606,7 +740,20 @@ async function updateStoredItem(id, update) {
 }
 
 /**
- * Record a purchase and increase known stock.
+ * 商品履歴から在庫を再計算した商品を返します。
+ *
+ * @param {ShoppingItem} item
+ * @returns {ShoppingItem}
+ */
+function withCurrentStock(item) {
+  return {
+    ...item,
+    currentStock: calculateCurrentStock(item.purchases, item.consumptions, item.stockAdjustments),
+  };
+}
+
+/**
+ * 購入を記録し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {PurchaseInput} input
@@ -616,19 +763,16 @@ export async function recordPurchase(id, input) {
   const normalized = normalizePurchaseInput(input);
   return updateStoredItem(id, (item) => {
     const record = { id: crypto.randomUUID(), ...normalized };
-    return {
+    return withCurrentStock({
       ...item,
       purchases: [...item.purchases, record],
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock + record.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Edit a purchase record and apply the quantity difference to known stock.
+ * 購入履歴を編集し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {string} recordId
@@ -643,21 +787,18 @@ export async function updatePurchase(id, recordId, input) {
       throw new Error("購入履歴が見つかりません。");
     }
 
-    return {
+    return withCurrentStock({
       ...item,
       purchases: item.purchases.map((record) => record.id === recordId
         ? { id: recordId, ...normalized }
         : record),
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock + normalized.quantity - previous.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Delete a purchase record and subtract its quantity from known stock.
+ * 購入履歴を削除し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {string} recordId
@@ -670,19 +811,16 @@ export async function deletePurchase(id, recordId) {
       throw new Error("購入履歴が見つかりません。");
     }
 
-    return {
+    return withCurrentStock({
       ...item,
       purchases: item.purchases.filter((record) => record.id !== recordId),
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock - previous.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Record a consumption event and decrease known stock.
+ * 消費を記録し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {QuantityEventInput} input
@@ -692,19 +830,16 @@ export async function recordConsumption(id, input) {
   const normalized = normalizeQuantityEventInput(input);
   return updateStoredItem(id, (item) => {
     const record = { id: crypto.randomUUID(), ...normalized };
-    return {
+    return withCurrentStock({
       ...item,
       consumptions: [...item.consumptions, record],
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock - record.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Edit a consumption record and apply the quantity difference to known stock.
+ * 消費履歴を編集し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {string} recordId
@@ -719,21 +854,18 @@ export async function updateConsumption(id, recordId, input) {
       throw new Error("消費履歴が見つかりません。");
     }
 
-    return {
+    return withCurrentStock({
       ...item,
       consumptions: item.consumptions.map((record) => record.id === recordId
         ? { id: recordId, ...normalized }
         : record),
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock + previous.quantity - normalized.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Delete a consumption record and restore its quantity to known stock.
+ * 消費履歴を削除し、履歴から在庫を再計算します。
  *
  * @param {string} id
  * @param {string} recordId
@@ -746,19 +878,16 @@ export async function deleteConsumption(id, recordId) {
       throw new Error("消費履歴が見つかりません。");
     }
 
-    return {
+    return withCurrentStock({
       ...item,
       consumptions: item.consumptions.filter((record) => record.id !== recordId),
-      currentStock: item.currentStock === null
-        ? null
-        : item.currentStock + previous.quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 
 /**
- * Save a physical stock count as the new current quantity.
+ * 実在庫数を受け取り、現在庫との差を記録します。
  *
  * @param {string} id
  * @param {QuantityEventInput} input
@@ -766,19 +895,24 @@ export async function deleteConsumption(id, recordId) {
  */
 export async function recordStockAdjustment(id, input) {
   const date = input.date.trim();
-  const quantity = Number(input.quantity);
-  if (!isValidDate(date) || !isStockCount(quantity)) {
-    throw new Error("在庫調整の日付と0以上の在庫数を確認してください。");
+  const quantityInput = input.quantity.trim();
+  const quantity = Number(quantityInput);
+  if (!isValidDate(date) || !quantityInput || !Number.isFinite(quantity) || quantity < 0) {
+    throw new Error("在庫調整の日付と0以上の実在庫数を確認してください。");
   }
 
   return updateStoredItem(id, (item) => {
-    const record = { id: crypto.randomUUID(), date, quantity };
-    return {
+    const currentStock = calculateCurrentStock(
+      item.purchases,
+      item.consumptions,
+      item.stockAdjustments,
+    ) ?? 0;
+    const record = { id: crypto.randomUUID(), date, quantity: quantity - currentStock };
+    return withCurrentStock({
       ...item,
       stockAdjustments: [...item.stockAdjustments, record],
-      currentStock: quantity,
       updatedAt: new Date().toISOString(),
-    };
+    });
   });
 }
 

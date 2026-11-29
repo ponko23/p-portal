@@ -97,7 +97,7 @@ class LinkButtonElement extends HTMLElement {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", `${label}（新しいタブで開く）`);
-    link.append(document.createTextNode(label));
+    link.title = `${label}（新しいタブで開く）`;
 
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     icon.setAttribute("viewBox", "0 0 24 24");

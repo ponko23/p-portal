@@ -202,6 +202,7 @@ a:focus-visible {
 }
 
 .item-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 12rem;
@@ -214,8 +215,15 @@ a:focus-visible {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.8rem 0 0.35rem;
+  padding-right: 2.5rem;
   font-size: 1.1rem;
   line-height: 1.4;
+}
+
+.item-card > .item-card-link-button {
+  position: absolute;
+  top: 1.55rem;
+  right: 1.15rem;
 }
 
 .item-card h2 > a {
@@ -241,14 +249,6 @@ a:focus-visible {
 .item-card h2 a:hover,
 .text-link:hover {
   text-decoration: underline;
-}
-
-.item-site {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .category-badge,
@@ -323,9 +323,24 @@ a:focus-visible {
 }
 
 .item-price {
-  margin: auto 0 0;
-  padding-top: 1rem;
+  flex: 0 0 auto;
+  margin: 0;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.item-card-stock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.item-card-stock {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
 }
 
 .item-meta {
@@ -337,17 +352,19 @@ a:focus-visible {
 .item-card-footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 0.9rem;
+  margin-top: auto;
+  padding-top: 1rem;
 }
 
 .item-card-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.45rem;
-  margin-right: auto;
+  margin-left: auto;
 }
 
 .item-card-actions .button {

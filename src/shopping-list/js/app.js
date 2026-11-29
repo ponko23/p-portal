@@ -130,19 +130,12 @@ function createCard(item) {
   heading.append(titleLink);
   if (item.url) {
     const linkButton = document.createElement("link-button");
+    linkButton.className = "item-card-link-button";
     linkButton.setAttribute("href", item.url);
     linkButton.setAttribute("label", "開く");
-    heading.append(linkButton);
+    card.append(linkButton);
   }
   card.append(heading);
-
-  const siteName = getSiteName(item.url);
-  if (siteName) {
-    const site = document.createElement("span");
-    site.className = "item-site";
-    site.textContent = siteName;
-    card.append(site);
-  }
 
   const tagList = document.createElement("div");
   tagList.className = "tag-list";
@@ -155,36 +148,33 @@ function createCard(item) {
   }
   card.append(tagList);
 
+  const footer = document.createElement("div");
+  footer.className = "item-card-footer";
   if (item.priceYen !== null) {
     const price = document.createElement("p");
     price.className = "item-price";
     price.textContent = formatPrice(item.priceYen);
-    card.append(price);
-
-    if (item.priceCheckedAt) {
-      const date = document.createElement("p");
-      date.className = "item-meta";
-      date.textContent = `価格確認: ${new Date(item.priceCheckedAt).toLocaleDateString("ja-JP")}`;
-      card.append(date);
-    }
+    footer.append(price);
   }
 
-  const footer = document.createElement("div");
-  footer.className = "item-card-footer";
   const actions = document.createElement("div");
   actions.className = "item-card-actions";
   if (item.category === "usual") {
+    const stockRow = document.createElement("div");
+    stockRow.className = "item-card-stock-row";
     const stock = document.createElement("p");
-    stock.className = "item-meta";
+    stock.className = "item-card-stock";
     stock.textContent = item.currentStock === null
-      ? "在庫: 未設定"
-      : `在庫: ${formatQuantity(item.currentStock)} ${item.stockUnit}`;
-    card.append(stock);
+      ? "在庫：未設定"
+      : `在庫：${formatQuantity(item.currentStock)}${item.stockUnit}`;
+    stockRow.append(stock);
 
+    const stockActions = document.createElement("div");
+    stockActions.className = "item-card-actions";
     const consumeButton = document.createElement("button");
     consumeButton.className = "button button-secondary";
     consumeButton.type = "button";
-    consumeButton.textContent = `${formatQuantity(item.consumptionQuantity)} ${item.stockUnit}を消費`;
+    consumeButton.textContent = "消費";
     consumeButton.addEventListener("click", async () => {
       clearError();
       try {
@@ -198,14 +188,16 @@ function createCard(item) {
         showError(error);
       }
     });
-    actions.append(consumeButton);
+    stockActions.append(consumeButton);
+    stockRow.append(stockActions);
+    card.append(stockRow);
   }
 
   if (item.category === "usual" || !isPurchased(item)) {
     const purchaseButton = document.createElement("button");
     purchaseButton.className = "button button-secondary";
     purchaseButton.type = "button";
-    purchaseButton.textContent = "購入を記録";
+    purchaseButton.textContent = "購入";
     purchaseButton.addEventListener("click", async () => {
       clearError();
       try {
@@ -224,15 +216,12 @@ function createCard(item) {
     actions.append(purchaseButton);
   }
 
-  const editLink = document.createElement("a");
-  editLink.className = "text-link";
-  editLink.href = `./items/edit.html?id=${encodeURIComponent(item.id)}`;
-  editLink.textContent = "詳細・編集";
   if (actions.childElementCount > 0) {
     footer.append(actions);
   }
-  footer.append(editLink);
-  card.append(footer);
+  if (footer.childElementCount > 0) {
+    card.append(footer);
+  }
 
   return card;
 }

@@ -26,7 +26,7 @@ OPFSを使うアプリの動作確認には、VS CodeのLive Server拡張機能�
 
 ## デプロイ
 
-GitHub Pagesなどの静的ホスティングで配信できます。Netlifyでは`src/`を公開ディレクトリに指定します。アプリ内のREADMEはGitHub上で管理しつつ、`src/_redirects`のルールでサイトからの直接アクセスを404にします。
+GitHub Pagesなどの静的ホスティングで配信できます。Netlifyではルートの`netlify.toml`で`src/`を公開ディレクトリに指定しています。サイト名はNetlifyの管理画面で設定します。アプリ内のREADMEはGitHub上で管理しつつ、`src/_redirects`のルールでサイトからの直接アクセスを404にします。
 
 ## PWAとオフライン利用
 
