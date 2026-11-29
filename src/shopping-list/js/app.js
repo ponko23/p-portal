@@ -128,6 +128,12 @@ function createCard(item) {
   titleLink.href = `./items/edit.html?id=${encodeURIComponent(item.id)}`;
   titleLink.textContent = getDisplayTitle(item);
   heading.append(titleLink);
+  if (item.url) {
+    const linkButton = document.createElement("link-button");
+    linkButton.setAttribute("href", item.url);
+    linkButton.setAttribute("label", "開く");
+    heading.append(linkButton);
+  }
   card.append(heading);
 
   const siteName = getSiteName(item.url);
