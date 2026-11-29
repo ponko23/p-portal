@@ -182,17 +182,10 @@ function fillForm(item) {
     ? `価格確認日: ${new Date(item.priceCheckedAt).toLocaleString("ja-JP")}`
     : "価格確認日は、価格を入力・変更した時点で記録されます。";
 
-  savedLink.replaceChildren();
   if (item.url) {
-    const link = document.createElement("a");
-    link.href = item.url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "商品ページを別タブで開く";
-    savedLink.append(link);
-    savedLink.hidden = false;
+    urlLinkButton.setAttribute("href", item.url);
   } else {
-    savedLink.hidden = true;
+    urlLinkButton.removeAttribute("href");
   }
   renderHistory(item);
   renderTagSuggestions();
