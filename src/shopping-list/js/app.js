@@ -1,3 +1,4 @@
+import "../../common/components/link-button.js";
 import {
   createItem,
   exportBackup,
