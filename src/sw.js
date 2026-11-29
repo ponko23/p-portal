@@ -20,6 +20,7 @@ const PRECACHE_URLS_BY_APP = {
     "../common/opfs-storage.js",
     "../common/base.css",
     "../common/ui-utils.js",
+    "../common/components/link-button.js",
   ],
 };
 const precacheUrls = PRECACHE_URLS_BY_APP[appName];
