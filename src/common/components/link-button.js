@@ -4,25 +4,49 @@
  * 使用例: <link-button href="https://example.com/" label="開く"></link-button>
  */
 class LinkButtonElement extends HTMLElement {
+  /**
+   * 監視する属性名を返します。
+   *
+   * @returns {string[]}
+   */
   static get observedAttributes() {
     return ["href", "label"];
   }
 
+  /**
+   * Shadow DOMを初期化します。
+   */
   constructor() {
     super();
-    this.attachShadow({ mode: "open" });
+    /** @type {ShadowRoot} */
+    this.shadow = this.attachShadow({ mode: "open" });
   }
 
+  /**
+   * DOMへの接続時にリンクを描画します。
+   *
+   * @returns {void}
+   */
   connectedCallback() {
     this.render();
   }
 
+  /**
+   * 属性の変更時に、DOMへ接続済みであればリンクを再描画します。
+   *
+   * @returns {void}
+   */
   attributeChangedCallback() {
     if (this.isConnected) {
       this.render();
     }
   }
 
+  /**
+   * 属性に応じてリンクボタンを描画します。
+   *
+   * @returns {void}
+   */
   render() {
     const href = this.getAttribute("href")?.trim() ?? "";
     const label = this.getAttribute("label")?.trim() || "開く";
@@ -40,7 +64,7 @@ class LinkButtonElement extends HTMLElement {
     }
 
     this.hidden = !safeUrl;
-    this.shadowRoot.replaceChildren();
+    this.shadow.replaceChildren();
 
     if (!safeUrl) {
       return;
@@ -113,7 +137,7 @@ class LinkButtonElement extends HTMLElement {
     icon.append(path);
     link.append(icon);
 
-    this.shadowRoot.append(style, link);
+    this.shadow.append(style, link);
   }
 }
 

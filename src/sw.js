@@ -70,10 +70,10 @@ self.addEventListener("fetch", (event) => {
 });
 
 /**
- * Prefer the current app shell from the network and fall back to its cached copy.
+ * ネットワークからレスポンスを取得します。通信に失敗した場合はキャッシュを使い、キャッシュにもない場合は503を返します。
  *
- * @param {Request} request
- * @returns {Promise<Response>}
+ * @param {Request} request 取得するリクエスト
+ * @returns {Promise<Response>} リクエストへのレスポンス
  */
 async function fetchWithOfflineFallback(request) {
   const cacheUrl = new URL(request.url);
