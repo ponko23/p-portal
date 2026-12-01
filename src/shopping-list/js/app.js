@@ -1,4 +1,7 @@
 import "../../common/components/link-button.js";
+import "../../common/components/help-content.js";
+import "../../common/components/help-toggle.js";
+import { setHelpVisibility } from "../../common/help-state.js";
 import {
   createItem,
   exportBackup,
@@ -31,8 +34,6 @@ const itemContainer = getElement("items", HTMLElement);
 const searchInput = getElement("search", HTMLInputElement);
 const exportButton = getElement("export-backup", HTMLButtonElement);
 const importButton = getElement("import-backup", HTMLButtonElement);
-const helpToggle = getElement("help-toggle", HTMLButtonElement);
-const helpPanel = getElement("help-panel", HTMLElement);
 const backupFileInput = getElement("backup-file", HTMLInputElement);
 const quickAddForm = getElement("quick-add-form", HTMLFormElement);
 const quickAddTitle = getElement("quick-add-title", HTMLInputElement);
@@ -48,6 +49,9 @@ const categoryLabels = {
   considering: "あとで検討",
   temporary: "今回だけ",
 };
+const HIDDEN_HELP_IDS_STORAGE_KEY = "p-portal.shopping-list.hidden-help-ids";
+/** @type {Set<string>} */
+const hiddenHelpIds = new Set();
 
 /** @type {ShoppingItem[]} */
 let items = [];
@@ -293,6 +297,107 @@ function clearError() {
 }
 
 /**
+ * @typedef {object} HelpVisibilityChangeDetail
+ * @property {string} helpId ヘルプ項目のID
+ * @property {boolean} visible 変更後の表示状態
+ */
+
+/**
+ * help-toggleが発行した表示変更イベントか確認します。
+ *
+ * @param {Event} event
+ * @returns {event is CustomEvent<HelpVisibilityChangeDetail>}
+ */
+function isHelpVisibilityChangeEvent(event) {
+  if (!(event instanceof CustomEvent)) {
+    return false;
+  }
+
+  const detail = event.detail;
+  return typeof detail === "object"
+    && detail !== null
+    && !Array.isArray(detail)
+    && typeof detail.helpId === "string"
+    && detail.helpId.length > 0
+    && detail.helpId === detail.helpId.trim()
+    && typeof detail.visible === "boolean";
+}
+
+/**
+ * 非表示にしたヘルプIDの配列か確認します。
+ *
+ * @param {unknown} value
+ * @returns {value is string[]}
+ */
+function isHiddenHelpIdArray(value) {
+  return Array.isArray(value) && value.every((helpId) => (
+    typeof helpId === "string"
+    && helpId.length > 0
+    && helpId === helpId.trim()
+  ));
+}
+
+/**
+ * 保存済みの非表示ヘルプIDを読み込みます。
+ *
+ * @returns {string[]}
+ */
+function loadHiddenHelpIds() {
+  const savedSettings = localStorage.getItem(HIDDEN_HELP_IDS_STORAGE_KEY);
+  if (savedSettings === null) {
+    return [];
+  }
+
+  /** @type {unknown} */
+  let parsedSettings;
+  try {
+    parsedSettings = JSON.parse(savedSettings);
+  } catch {
+    throw new Error("保存されたヘルプ設定をJSONとして読み込めません。");
+  }
+
+  if (!isHiddenHelpIdArray(parsedSettings)) {
+    throw new Error("保存されたヘルプ設定の形式が正しくありません。");
+  }
+
+  return [...new Set(parsedSettings)];
+}
+
+/**
+ * ヘルプの表示変更をアプリの設定に保存します。
+ *
+ * @param {Event} event
+ * @returns {void}
+ */
+function handleHelpVisibilityChange(event) {
+  if (!isHelpVisibilityChangeEvent(event)) {
+    showError(new Error("ヘルプの表示変更イベントが正しくありません。"));
+    return;
+  }
+
+  clearError();
+  const { helpId, visible } = event.detail;
+  const wasHidden = hiddenHelpIds.has(helpId);
+  if (visible) {
+    hiddenHelpIds.delete(helpId);
+  } else {
+    hiddenHelpIds.add(helpId);
+  }
+
+  try {
+    localStorage.setItem(HIDDEN_HELP_IDS_STORAGE_KEY, JSON.stringify([...hiddenHelpIds]));
+  } catch (error) {
+    if (wasHidden) {
+      hiddenHelpIds.add(helpId);
+    } else {
+      hiddenHelpIds.delete(helpId);
+    }
+    setHelpVisibility(helpId, !wasHidden);
+    showError(error);
+  }
+}
+
+/**
  * カテゴリフィルターを選択し、各ボタンの状態を同期します。
  *
  * @param {CategoryFilter} category
@@ -360,13 +465,7 @@ exportButton.addEventListener("click", async () => {
 
 importButton.addEventListener("click", () => backupFileInput.click());
 
-helpToggle.addEventListener("click", () => {
-  const isOpening = helpPanel.hidden;
-  helpPanel.hidden = !isOpening;
-  helpToggle.setAttribute("aria-expanded", String(isOpening));
-  helpToggle.setAttribute("aria-label", isOpening ? "使い方を閉じる" : "使い方を開く");
-  helpToggle.title = isOpening ? "使い方を閉じる" : "使い方を開く";
-});
+document.addEventListener("help-visibility-change", handleHelpVisibilityChange);
 
 backupFileInput.addEventListener("change", async () => {
   const file = backupFileInput.files?.[0];
@@ -415,6 +514,15 @@ for (const button of categoryButtons) {
 }
 
 searchInput.addEventListener("input", renderItems);
+
+try {
+  for (const helpId of loadHiddenHelpIds()) {
+    hiddenHelpIds.add(helpId);
+    setHelpVisibility(helpId, false);
+  }
+} catch (error) {
+  showError(error);
+}
 
 try {
   items = await listItems();

@@ -20,6 +20,9 @@ const PRECACHE_URLS_BY_APP = {
     "../common/opfs-storage.js",
     "../common/base.css",
     "../common/ui-utils.js",
+    "../common/help-state.js",
+    "../common/components/help-toggle.js",
+    "../common/components/help-content.js",
     "../common/components/link-button.js",
   ],
 };

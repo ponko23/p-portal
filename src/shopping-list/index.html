@@ -31,20 +31,14 @@
           <path d="M2 16v6h20v-6"></path>
         </svg>
       </button>
-      <button id="help-toggle" class="button button-secondary header-icon-button" type="button" aria-label="使い方を開く" title="使い方を開く" aria-expanded="false" aria-controls="help-panel">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M9.6 9a2.5 2.5 0 1 1 4.1 1.9c-1 .8-1.7 1.2-1.7 2.6"></path>
-          <path d="M12 17.5h.01"></path>
-        </svg>
-      </button>
+      <help-toggle class="button button-secondary header-icon-button" help-id="shopping-list-guide" label="使い方"></help-toggle>
       <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </div>
   </header>
 
   <main class="page">
     <h1 class="visually-hidden">買い物リスト</h1>
-    <section id="help-panel" class="help-panel" aria-labelledby="help-title" hidden>
+    <help-content id="help-panel" class="help-panel" help-id="shopping-list-guide" role="region" aria-labelledby="help-title">
       <h2 id="help-title">使い方・データについて</h2>
       <h3>このアプリについて</h3>
       <p>気になった商品、いつもの商品、今回だけ買うものを、見つけたサイトを問わず自分用にまとめるリストです。</p>
@@ -64,7 +58,7 @@
 
       <h3>ホーム画面への追加・オフライン利用</h3>
       <p>対応ブラウザーでは、ブラウザーのメニューからホーム画面やアプリとして追加できます。初回にオンラインで開いた後は、アプリ画面をオフラインでも利用できます。商品データは端末内のOPFSに保存され、オフライン用キャッシュにはアプリ本体だけが保存されます。</p>
-    </section>
+    </help-content>
     <div class="page-actions">
       <form id="quick-add-form" class="quick-add-form" aria-label="今回だけの商品を簡易追加">
         <label class="visually-hidden" for="quick-add-title">今回だけ買う商品の名前</label>
