@@ -1,6 +1,6 @@
 # 買い物リスト
 
-商品情報と購入・在庫履歴を管理するWebアプリです。共通の起動方法や開発環境は[ポータルのREADME](../../README.md)を参照してください。
+商品情報と購入・在庫履歴を管理するWebアプリです。ポータル全体の方針や開発・配信方法は[ポータルのREADME](../README.md)を参照してください。
 
 ## 機能
 
@@ -35,4 +35,4 @@
 
 ## PWA・オフライン利用
 
-このアプリ専用の`manifest.webmanifest`を使います。共通Service Workerの事前キャッシュには、一覧・編集画面、JavaScript、CSS、アイコンを登録しています。PWAとオフライン利用の共通仕様は[ポータルのREADME](../../README.md)を参照してください。
+このアプリ専用の`manifest.webmanifest`を使います。共通Service Workerの事前キャッシュには、一覧・編集画面、JavaScript、CSS、アイコンを登録しています。PWAとオフライン利用の共通仕様は[ポータルのREADME](../README.md)を参照してください。
