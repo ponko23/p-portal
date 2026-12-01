@@ -8,3 +8,4 @@ Thumbs.db
 
 # Local tooling dependencies
 node_modules/
+.playwright-mcp/
