@@ -1,6 +1,7 @@
 import "../../common/components/link-button.js";
 import "../../common/components/help-content.js";
 import "../../common/components/help-toggle.js";
+import { IntegerStepperElement } from "../../common/components/integer-stepper.js";
 import { setHelpVisibility } from "../../common/help-state.js";
 import {
   createItem,
@@ -59,6 +60,8 @@ let items = [];
 let selectedCategory = "all";
 /** @type {HTMLElement | null} */
 let errorNotice = null;
+/** @type {Map<string, string>} */
+const cardQuantities = new Map();
 
 /**
  * 保存URLのホスト名を返します。URLがない場合は空文字列を返します。
@@ -163,6 +166,18 @@ function createCard(item) {
 
   const actions = document.createElement("div");
   actions.className = "item-card-actions";
+  const quantityStepper = document.createElement("integer-stepper");
+  if (!(quantityStepper instanceof IntegerStepperElement)) {
+    throw new Error("数量ステッパーを作成できません。");
+  }
+  quantityStepper.setAttribute("value", cardQuantities.get(item.id) ?? "1");
+  quantityStepper.setAttribute("min", "1");
+  quantityStepper.setAttribute("step", "1");
+  quantityStepper.setAttribute("label", `${getDisplayTitle(item)}の数量`);
+  if (item.category === "usual" || !isPurchased(item)) {
+    actions.append(quantityStepper);
+  }
+
   if (item.category === "usual") {
     const stockRow = document.createElement("div");
     stockRow.className = "item-card-stock-row";
@@ -173,18 +188,20 @@ function createCard(item) {
       : `在庫：${formatQuantity(item.currentStock)}${item.stockUnit}`;
     stockRow.append(stock);
 
-    const stockActions = document.createElement("div");
-    stockActions.className = "item-card-actions";
     const consumeButton = document.createElement("button");
     consumeButton.className = "button button-secondary";
     consumeButton.type = "button";
     consumeButton.textContent = "消費";
     consumeButton.addEventListener("click", async () => {
+      if (!quantityStepper.commit()) {
+        return;
+      }
+      cardQuantities.set(item.id, quantityStepper.value);
       clearError();
       try {
         const updated = await recordConsumption(item.id, {
           date: getTodayDate(),
-          quantity: String(item.consumptionQuantity),
+          quantity: quantityStepper.value,
         });
         items = items.map((savedItem) => savedItem.id === updated.id ? updated : savedItem);
         renderItems();
@@ -192,8 +209,7 @@ function createCard(item) {
         showError(error);
       }
     });
-    stockActions.append(consumeButton);
-    stockRow.append(stockActions);
+    actions.append(consumeButton);
     card.append(stockRow);
   }
 
@@ -203,11 +219,15 @@ function createCard(item) {
     purchaseButton.type = "button";
     purchaseButton.textContent = "購入";
     purchaseButton.addEventListener("click", async () => {
+      if (!quantityStepper.commit()) {
+        return;
+      }
+      cardQuantities.set(item.id, quantityStepper.value);
       clearError();
       try {
         const updated = await recordPurchase(item.id, {
           date: getTodayDate(),
-          quantity: "1",
+          quantity: quantityStepper.value,
           priceYen: "",
           store: "",
         });

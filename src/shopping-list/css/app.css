@@ -516,6 +516,11 @@ a:focus-visible {
   font-weight: 400;
 }
 
+.field integer-stepper {
+  width: fit-content;
+  font-weight: 400;
+}
+
 .field textarea {
   resize: vertical;
 }

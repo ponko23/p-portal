@@ -12,6 +12,7 @@ import {
   updatePurchase,
 } from "./opfs-store.js";
 import "../../common/components/link-button.js";
+import { IntegerStepperElement } from "../../common/components/integer-stepper.js";
 import {
   formatQuantity,
   getElement,
@@ -38,22 +39,22 @@ const priceInput = getElement("price-yen", HTMLInputElement);
 const memoInput = getElement("memo", HTMLTextAreaElement);
 const stockFields = getElement("stock-fields", HTMLDivElement);
 const stockUnitInput = getElement("stock-unit", HTMLInputElement);
-const consumptionQuantityInput = getElement("consumption-quantity", HTMLInputElement);
+const consumptionQuantityInput = getElement("consumption-quantity", IntegerStepperElement);
 const historySection = getElement("history-section", HTMLElement);
 const purchaseHistory = getElement("purchase-history", HTMLDivElement);
 const purchaseEventForm = getElement("purchase-event-form", HTMLFormElement);
 const purchaseDateInput = getElement("purchase-date", HTMLInputElement);
-const purchaseQuantityInput = getElement("purchase-quantity", HTMLInputElement);
+const purchaseQuantityInput = getElement("purchase-quantity", IntegerStepperElement);
 const purchasePriceInput = getElement("purchase-price", HTMLInputElement);
 const purchaseStoreInput = getElement("purchase-store", HTMLInputElement);
 const inventorySection = getElement("inventory-section", HTMLElement);
 const currentStock = getElement("current-stock", HTMLParagraphElement);
 const stockAdjustForm = getElement("stock-adjust-form", HTMLFormElement);
 const stockAdjustDateInput = getElement("stock-adjust-date", HTMLInputElement);
-const stockAdjustQuantityInput = getElement("stock-adjust-quantity", HTMLInputElement);
+const stockAdjustQuantityInput = getElement("stock-adjust-quantity", IntegerStepperElement);
 const consumptionEventForm = getElement("consumption-event-form", HTMLFormElement);
 const consumptionDateInput = getElement("consumption-date", HTMLInputElement);
-const consumptionEventQuantityInput = getElement("consumption-event-quantity", HTMLInputElement);
+const consumptionEventQuantityInput = getElement("consumption-event-quantity", IntegerStepperElement);
 const consumptionUnit = getElement("consumption-unit", HTMLSpanElement);
 const consumptionHistory = getElement("consumption-history", HTMLDivElement);
 const stockAdjustmentHistory = getElement("stock-adjustment-history", HTMLDivElement);
@@ -65,6 +66,7 @@ const hasItemId = searchParams.has("id");
 let savedItems = [];
 /** @type {string[]} */
 let knownTags = [];
+let stockAdjustmentQuantityEntered = false;
 
 /**
  * 消費記録の期間から、在庫が何日分あるかを推定します。
@@ -128,6 +130,31 @@ function createHistoryField(label, type, value, min, step, required = true) {
 }
 
 /**
+ * 数量履歴用の整数ステッパーを作成します。
+ *
+ * @param {string} label
+ * @param {number} value
+ * @param {number} min
+ * @returns {{container: HTMLLabelElement, stepper: IntegerStepperElement}}
+ */
+function createHistoryStepper(label, value, min) {
+  const container = document.createElement("label");
+  container.className = "field";
+  const caption = document.createElement("span");
+  caption.textContent = label;
+  const stepper = document.createElement("integer-stepper");
+  if (!(stepper instanceof IntegerStepperElement)) {
+    throw new Error("数量ステッパーを作成できません。");
+  }
+  stepper.setAttribute("value", String(value));
+  stepper.setAttribute("min", String(min));
+  stepper.setAttribute("step", "1");
+  stepper.setAttribute("label", label);
+  container.append(caption, stepper);
+  return { container, stepper };
+}
+
+/**
  * 商品フォームの編集値を読み取り、カテゴリを検証します。
  *
  * @returns {ItemInput}
@@ -173,9 +200,10 @@ function fillForm(item) {
   purchasePriceInput.value = "";
   purchaseStoreInput.value = "";
   stockAdjustDateInput.value = getTodayDate();
-  stockAdjustQuantityInput.value = "";
+  stockAdjustQuantityInput.value = "0";
+  stockAdjustmentQuantityEntered = false;
   consumptionDateInput.value = getTodayDate();
-  consumptionEventQuantityInput.value = String(item.consumptionQuantity);
+  consumptionEventQuantityInput.value = "1";
   consumptionUnit.textContent = item.stockUnit;
 
   priceDate.textContent = item.priceCheckedAt
@@ -224,7 +252,7 @@ function renderPurchaseHistory(item) {
     const entry = document.createElement("form");
     entry.className = "history-entry";
     const date = createHistoryField("購入日", "date", record.date);
-    const quantity = createHistoryField("数量", "number", record.quantity, "0.001", "any");
+    const quantity = createHistoryStepper("数量", record.quantity, 1);
     const price = createHistoryField("支払額（円）", "number", record.priceYen ?? "", "0", "1", false);
     const store = createHistoryField("購入店舗", "text", record.store, undefined, undefined, false);
     store.input.maxLength = 120;
@@ -243,14 +271,14 @@ function renderPurchaseHistory(item) {
 
     entry.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (!itemId) {
+      if (!itemId || !quantity.stepper.commit()) {
         return;
       }
       clearHistoryError();
       try {
         const updated = await updatePurchase(itemId, record.id, {
           date: date.input.value,
-          quantity: quantity.input.value,
+          quantity: quantity.stepper.value,
           priceYen: price.input.value,
           store: store.input.value,
         });
@@ -296,7 +324,7 @@ function renderConsumptionHistory(item) {
     const entry = document.createElement("form");
     entry.className = "history-entry";
     const date = createHistoryField("消費日", "date", record.date);
-    const quantity = createHistoryField("数量", "number", record.quantity, "0.001", "any");
+    const quantity = createHistoryStepper("数量", record.quantity, 1);
     const actions = document.createElement("div");
     actions.className = "history-actions";
     const save = document.createElement("button");
@@ -312,14 +340,14 @@ function renderConsumptionHistory(item) {
 
     entry.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (!itemId) {
+      if (!itemId || !quantity.stepper.commit()) {
         return;
       }
       clearHistoryError();
       try {
         const updated = await updateConsumption(itemId, record.id, {
           date: date.input.value,
-          quantity: quantity.input.value,
+          quantity: quantity.stepper.value,
         });
         applyUpdatedItem(updated);
       } catch (error) {
@@ -518,9 +546,20 @@ categoryInput.addEventListener("change", () => {
   inventorySection.hidden = !isUsual;
 });
 
+stockAdjustQuantityInput.addEventListener("input", () => {
+  const rawValue = stockAdjustQuantityInput.value;
+  stockAdjustmentQuantityEntered = /^\d+$/.test(rawValue)
+    && Number.isSafeInteger(Number(rawValue))
+    && Number(rawValue) >= 0;
+});
+
+stockAdjustQuantityInput.addEventListener("value-change", () => {
+  stockAdjustmentQuantityEntered = true;
+});
+
 purchaseEventForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!itemId) {
+  if (!itemId || !purchaseQuantityInput.commit()) {
     return;
   }
 
@@ -544,6 +583,14 @@ stockAdjustForm.addEventListener("submit", async (event) => {
   }
 
   clearHistoryError();
+  if (!stockAdjustmentQuantityEntered) {
+    showHistoryError(new Error("実在庫数を入力してください。"));
+    return;
+  }
+  if (!stockAdjustQuantityInput.commit()) {
+    return;
+  }
+
   try {
     applyUpdatedItem(await recordStockAdjustment(itemId, {
       date: stockAdjustDateInput.value,
@@ -556,7 +603,7 @@ stockAdjustForm.addEventListener("submit", async (event) => {
 
 consumptionEventForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!itemId) {
+  if (!itemId || !consumptionEventQuantityInput.commit()) {
     return;
   }
 

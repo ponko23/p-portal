@@ -15,7 +15,7 @@
  * @property {string | null} priceCheckedAt
  * @property {string} memo
  * @property {string} stockUnit
- * @property {number} consumptionQuantity
+ * @property {number} consumptionQuantity 1以上の整数
  * @property {number | null} currentStock 履歴から計算した在庫数
  * @property {PurchaseRecord[]} purchases
  * @property {ConsumptionRecord[]} consumptions
@@ -30,7 +30,7 @@
  * @typedef {object} PurchaseRecord
  * @property {string} id
  * @property {string} date
- * @property {number} quantity
+ * @property {number} quantity 正の整数
  * @property {number | null} priceYen
  * @property {string} store
  */
@@ -41,7 +41,7 @@
  * @typedef {object} ConsumptionRecord
  * @property {string} id
  * @property {string} date
- * @property {number} quantity
+ * @property {number} quantity 正の整数
  */
 
 /**
@@ -68,7 +68,7 @@
  * @typedef {object} StockAdjustmentRecord
  * @property {string} id
  * @property {string} date
- * @property {number} quantity
+ * @property {number} quantity 整数の増減量
  * @property {boolean=} migrationBaseline
  * @property {number=} legacyCount 旧形式に保存されていた実在庫数
  */
@@ -77,7 +77,7 @@
  * OPFSの保存データおよびバックアップファイル全体の形式です。
  *
  * @typedef {object} ShoppingListDatabase
- * @property {4} version
+ * @property {5} version
  * @property {ShoppingItem[]} items
  */
 
