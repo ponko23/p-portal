@@ -5,7 +5,7 @@ import {
 } from "../../common/opfs-storage.js";
 
 const FILE_NAME = "shopping-list.json";
-const DATA_VERSION = 4;
+const DATA_VERSION = 5;
 
 /**
  * @typedef {object} StockMigrationEvent
@@ -70,13 +70,13 @@ function isValidDate(value) {
 }
 
 /**
- * 正の数量か確認します。
+ * 正の整数か確認します。
  *
  * @param {unknown} value
  * @returns {value is number}
  */
 function isPositiveQuantity(value) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 /**
@@ -155,12 +155,12 @@ function validateStockAdjustmentRecord(value, itemNumber, eventIds) {
     || eventIds.has(value.id)
     || !isValidDate(value.date)
     || typeof value.quantity !== "number"
-    || !Number.isFinite(value.quantity)
+    || !Number.isSafeInteger(value.quantity)
     || (value.migrationBaseline !== undefined && value.migrationBaseline !== true)
     || (value.migrationBaseline === true && value.legacyCount === undefined)
     || (value.legacyCount !== undefined && (
       typeof value.legacyCount !== "number"
-      || !Number.isFinite(value.legacyCount)
+      || !Number.isSafeInteger(value.legacyCount)
       || value.legacyCount < 0
     ))
   ) {
@@ -291,6 +291,7 @@ function validateDatabase(database) {
     || (database.version !== 1
       && database.version !== 2
       && database.version !== 3
+      && database.version !== 4
       && database.version !== DATA_VERSION)
     || !Array.isArray(database.items)
   ) {
@@ -376,7 +377,7 @@ function validateDatabase(database) {
       || !isPositiveQuantity(consumptionQuantity)
       || (storedCurrentStock !== null && (
         typeof storedCurrentStock !== "number"
-        || !Number.isFinite(storedCurrentStock)
+        || !Number.isSafeInteger(storedCurrentStock)
       ))
     ) {
       throw new Error(`${itemNumber}件目の在庫単位または消費量が正しくありません。`);
@@ -412,7 +413,7 @@ function validateDatabase(database) {
     const validatedStockAdjustments = rawStockAdjustments.map(
       (record) => validateStockAdjustmentRecord(record, itemNumber, eventIds),
     );
-    const stockAdjustments = sourceVersion < DATA_VERSION
+    const stockAdjustments = sourceVersion < 4
       ? migrateStockAdjustments(
         purchases,
         consumptions,
@@ -535,7 +536,7 @@ function normalizeInput(input) {
     throw new Error("在庫単位は1〜20文字で入力してください。");
   }
   if (!isPositiveQuantity(consumptionQuantity)) {
-    throw new Error("1回あたりの消費量は0より大きい数値で入力してください。");
+    throw new Error("1回あたりの消費量は1以上の整数で入力してください。");
   }
 
   return {
@@ -897,8 +898,8 @@ export async function recordStockAdjustment(id, input) {
   const date = input.date.trim();
   const quantityInput = input.quantity.trim();
   const quantity = Number(quantityInput);
-  if (!isValidDate(date) || !quantityInput || !Number.isFinite(quantity) || quantity < 0) {
-    throw new Error("在庫調整の日付と0以上の実在庫数を確認してください。");
+  if (!isValidDate(date) || !quantityInput || !Number.isSafeInteger(quantity) || quantity < 0) {
+    throw new Error("在庫調整の日付と0以上の整数の実在庫数を確認してください。");
   }
 
   return updateStoredItem(id, (item) => {

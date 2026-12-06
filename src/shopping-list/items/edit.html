@@ -52,7 +52,7 @@
         </label>
         <label class="field">
           <span>1回の消費量</span>
-          <input id="consumption-quantity" name="consumptionQuantity" type="number" min="0.001" step="any" value="1" required>
+          <integer-stepper id="consumption-quantity" name="consumptionQuantity" value="1" min="1" step="1" label="1回の消費量"></integer-stepper>
         </label>
       </div>
       <label class="field">
@@ -90,7 +90,7 @@
         </label>
         <label class="field">
           <span>数量</span>
-          <input id="purchase-quantity" type="number" min="0.001" step="any" value="1" required>
+          <integer-stepper id="purchase-quantity" value="1" min="1" step="1" label="購入数量"></integer-stepper>
         </label>
         <label class="field">
           <span>支払額（円・任意）</span>
@@ -114,7 +114,7 @@
           </label>
           <label class="field">
             <span>実在庫数</span>
-            <input id="stock-adjust-quantity" type="number" min="0" step="any" required>
+            <integer-stepper id="stock-adjust-quantity" value="0" min="0" step="1" label="実在庫数"></integer-stepper>
           </label>
           <button class="button button-secondary" type="submit">在庫数を反映</button>
         </form>
@@ -126,7 +126,7 @@
           </label>
           <label class="field">
             <span>数量（<span id="consumption-unit"></span>）</span>
-            <input id="consumption-event-quantity" type="number" min="0.001" step="any" required>
+            <integer-stepper id="consumption-event-quantity" value="1" min="1" step="1" label="消費数量"></integer-stepper>
           </label>
           <button class="button button-secondary" type="submit">消費履歴を追加</button>
         </form>

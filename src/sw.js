@@ -24,6 +24,7 @@ const PRECACHE_URLS_BY_APP = {
     "../common/components/help-toggle.js",
     "../common/components/help-content.js",
     "../common/components/link-button.js",
+    "../common/components/integer-stepper.js",
   ],
 };
 const precacheUrls = PRECACHE_URLS_BY_APP[appName];
