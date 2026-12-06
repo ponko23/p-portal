@@ -571,27 +571,83 @@ consumptionEventForm.addEventListener("submit", async (event) => {
   }
 });
 
-try {
-  if (hasItemId && !itemId) {
-    throw new Error("商品IDが指定されていません。");
+async function initializePage() {
+  for (const parameterName of searchParams.keys()) {
+    if (parameterName !== "id" && parameterName !== "url") {
+      showPageError(new Error(`未対応のURLパラメータです: ${parameterName}`));
+      return;
+    }
   }
 
-  savedItems = await listItems();
-  refreshKnownTags();
+  if (searchParams.getAll("id").length > 1) {
+    showPageError(new Error("商品IDは1つだけ指定してください。"));
+    return;
+  }
 
-  if (hasItemId) {
-    const item = savedItems.find((savedItem) => savedItem.id === itemId);
-    if (!item) {
-      throw new Error("商品が見つかりません。一覧から開き直してください。");
+  if (searchParams.getAll("url").length > 1) {
+    showPageError(new Error("商品URLは1つだけ指定してください。"));
+    return;
+  }
+
+  if (hasItemId && !itemId?.trim()) {
+    showPageError(new Error("商品IDを指定してください。"));
+    return;
+  }
+
+  const sharedUrlParameter = searchParams.get("url");
+  if (searchParams.has("url") && !sharedUrlParameter?.trim()) {
+    showPageError(new Error("共有する商品URLを指定してください。"));
+    return;
+  }
+
+  if (hasItemId && searchParams.has("url")) {
+    showPageError(new Error("商品IDと共有URLは同時に指定できません。"));
+    return;
+  }
+
+  let sharedUrl = null;
+  if (sharedUrlParameter !== null) {
+    let parsedSharedUrl;
+    try {
+      parsedSharedUrl = new URL(sharedUrlParameter);
+    } catch {
+      showPageError(new Error("共有する商品URLの形式を確認してください。"));
+      return;
     }
 
-    configureExistingItem(item);
-  } else {
-    configureNewItem();
+    if (parsedSharedUrl.protocol !== "http:" && parsedSharedUrl.protocol !== "https:") {
+      showPageError(new Error("共有URLにはhttpまたはhttpsを指定してください。"));
+      return;
+    }
+    sharedUrl = parsedSharedUrl.href;
   }
-} catch (error) {
-  showPageError(error);
+
+  try {
+    savedItems = await listItems();
+    refreshKnownTags();
+
+    if (hasItemId) {
+      const item = savedItems.find((savedItem) => savedItem.id === itemId);
+      if (!item) {
+        throw new Error("商品が見つかりません。一覧から開き直してください。");
+      }
+
+      configureExistingItem(item);
+    } else {
+      configureNewItem();
+      if (sharedUrl !== null) {
+        urlInput.value = sharedUrl;
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("url");
+        window.history.replaceState(window.history.state, "", cleanUrl.href);
+      }
+    }
+  } catch (error) {
+    showPageError(error);
+  }
 }
+
+await initializePage();
 
 if (!form.hidden) {
   form.addEventListener("submit", async (event) => {
